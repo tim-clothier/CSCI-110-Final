@@ -1,0 +1,4 @@
+1 ABC
+3 BCA
+6 CAB
+7 BAC

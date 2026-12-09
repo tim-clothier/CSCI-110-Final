@@ -134,13 +134,39 @@ def end_game():
 def read_high_scores():
     # Read high score text file - find the lowest score of the 5 saved scores
     # 
+    try:
+        with open("high_scores.txt", "r") as file:
+            scores = [int(line.strip()) for line in file.readlines()]
+    except FileNotFoundError:
+        scores = []
 
+    if len(scores) < 5:
+        return 0
+    return min(scores)
     # Return the lowest high score required to update the list
+
+def display_high_scores():
+    try:
+        with open("high_scores.txt", "r") as file:
+            scores = [int(line.strip()) for line in file.readlines()]
+    except FileNotFoundError:
+        scores = []
+
+    y_offset = 100
+    render_text("High Scores", screen.get_rect().centerx, y_offset)
+    y_offset += 40
+    for i, score in enumerate(scores):
+        render_text(f"{i + 1}. {score}", screen.get_rect().centerx, y_offset)
+        y_offset += 30
 
 def update_high_scores():
     # Read high score text file
     min_score = read_high_scores()
     # Determine if new high score
+    if net_score > min_score:
+        initials = input("Enter your initials (3 letters): ").upper()[:3]
+        with open("high_scores.txt", "a") as file:
+            file.write(f"{net_score} {initials}\n")
         #if yes
         # Three letter initial entry
         # Save to file
@@ -174,6 +200,10 @@ while running:
                     quit_game()
                 elif game_state == "END" :
                     quit_game()
+                elif game_state == "VIEW-HIGH-SCORES" :
+                    update_game_state("START")
+                elif game_state == "ENTER-INITIALS" :
+                    update_game_state("END")
             if event.key == pygame.K_SPACE:
                 if game_state == "START" :
                     update_game_state("PLAY")
@@ -204,18 +234,10 @@ while running:
         render_text("GAME OVER", screen.get_rect().centerx, 100)
         render_text(f"Score: {net_score}", screen.get_rect().centerx, 150)
         render_text("Press SPACEBAR to play again", screen.get_rect().centerx, 400)
-        render_text("press H to view high scores", screen.get_rect().centerx, 450)
-        render_text("Press ESC to exit", screen.get_rect().centerx, 500)
-    elif game_state == "ENTER-INITIALS" :
-        if event.key == pygame.K_BACKSPACE:
-            initials = initials[:-1]
-        elif event.key == pygame.K_RETURN and len(initials) == 3:
-            ...  # save and move to END
-        elif event.unicode.isalpha() and len(initials) < 3:
-            initials += event.unicode.upper()
+        render_text("Press H to view high scores", screen.get_rect().centerx, 450)
     elif game_state == "VIEW-HIGH-SCORES" :
-        # Display high scores
-        pass
+        render_text("Press ESC to return to the main menu", screen.get_rect().centerx, 500)
+        display_high_scores()
     
     if game_state != "START" :
         render_text(f"{score1}", 100, 50)
