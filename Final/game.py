@@ -16,6 +16,9 @@ match_time = match_length
 screen = pygame.display.set_mode((800, 600))
 font = pygame.font.SysFont("Mono", 36)
 clock = pygame.time.Clock()
+overlay = pygame.Surface(screen.get_size(), pygame.SRCALPHA)
+overlay.fill((0, 0, 0, 160))
+overlay_states = ("PAUSE", "ENTER-INITIALS", "END", "VIEW-HIGH-SCORES")
 
 # Declare game objects
 player1 = pygame.FRect(50, 100, 10, 125)
@@ -27,13 +30,20 @@ ball_max_speed = 700
 max_bounce_y = 300
 serve_timer = 0
 
+# High score file 
+HIGH_SCORE_FILE = Path(__file__).parent / "high_scores.txt"
+MAX_ENTRIES = 5
+initials = ""
+
 # Main game loop flag
 running = True
 
 def update_game_state (newState) :
     #Handle changing of game state i.e. Start Menu -> Active -> Pause Menu
-    global game_state
+    global game_state, initials
     game_state = newState
+    if game_state == "ENTER-INITIALS":
+        initials = ""
 
 def get_input(dt) :
     # Watch for player input - these are *held* buttons, for gameplay controls, not pressed buttons for menus
@@ -149,57 +159,48 @@ def quit_game() :
     pygame.quit()
     quit()
 
-def end_game():
-    global game_state
-    game_state = "END"
+def finish_match():
+    global net_score, initials
+    net_score = score1 - score2
+    if net_score > 0 and qualifies(net_score, high_scores):
+        update_game_state("ENTER-INITIALS")
+    else:
+        update_game_state("END")
 
-
-def read_high_scores():
-    # Read high score text file - find the lowest score of the 5 saved scores
+def load_high_scores():
+    table = []
     try:
-        with open("high_scores.txt", "r") as file:
-            scores = [int(line.strip()) for line in file.readlines()]
-            # If there are fewer than 5 scores, return 0 as the minimum score to beat
-            if len(scores) < 5:
-                    return 0
-            return min(scores)
+        with open(HIGH_SCORE_FILE) as f:
+            for line in f:
+                try:
+                    score, initials = line.split()
+                    table.append((int(score), initials))
+                except ValueError:
+                    continue        # blank or malformed line: skip it
     except FileNotFoundError:
-        # If the high score file doesn't exist, return 0 as the minimum score to beat
-        return 0
+        pass                        # first run: empty table
+    table.sort(reverse=True)
+    return table
+
+def save_high_scores(table):
+    with open(HIGH_SCORE_FILE, "w") as f:
+        for score, initials in table:
+            f.write(f"{score} {initials}\n")
+
+def qualifies(score, table):
+    return len(table) < MAX_ENTRIES or score > table[-1][0]
+
+def add_high_score(score, initials):
+    high_scores.append((score, initials))
+    high_scores.sort(reverse=True)
+    del high_scores[MAX_ENTRIES:]       # keep the top 5
+    save_high_scores(high_scores)
 
 def display_high_scores():
-    # Read the high_scores.txt file, create a scores list, and display them on the screen
-    try:
-        with open("high_scores.txt", "r") as file:
-            scores = [int(line.strip()) for line in file.readlines()]
-    except FileNotFoundError:
-        scores = []
-
-    # Display the high scores on the screen, starting from a vertical offset and incrementing for each score
-    y_offset = 100
-    render_text("High Scores", screen.get_rect().centerx, y_offset)
-    y_offset += 40
-    for i, score in enumerate(scores):
-        render_text(f"{i + 1}. {score}", screen.get_rect().centerx, y_offset)
-        y_offset += 30
-
-def update_high_scores():
-    # Read high score text file
-    min_score = read_high_scores()
-    # Determine if new high score
-    if net_score > min_score:
-        # If the new score is higher than the minimum score, prompt for initials and save it over the lowest score - max 5 scores in the list
-        with open("high_scores.txt", "r") as file:
-            scores = [line.strip() for line in file.readlines()]
-        if len(scores) >= 5:
-            # Remove the lowest score
-            scores.remove(str(min_score))
-        with open("high_scores.txt", "w") as file:
-            for score in scores:
-                file.write(f"{score}\n")
-        initials = input("Enter your initials (3 letters): ").upper()[:3]
-        with open("high_scores.txt", "a") as file:
-            file.write(f"{net_score} {initials}\n")
+    y = 50
+    for score, initials in high_scores:
+        render_text(f"{initials} - {score}", screen.get_width() / 2, y)
+        y += 30
 
 def restart_game():
     # Reset the game state to initial values for a new match
@@ -217,6 +218,8 @@ def restart_game():
 
     # Update the game state to PLAY after restarting the game
     update_game_state("PLAY")
+
+high_scores = load_high_scores()
 
 while running:
 # Calculate delta time
@@ -238,14 +241,25 @@ while running:
                 elif game_state == "END" :
                     quit_game()
                 elif game_state == "VIEW-HIGH-SCORES" :
-                    update_game_state("START")
+                    update_game_state("END")
                 elif game_state == "ENTER-INITIALS" :
                     update_game_state("END")
             if event.key == pygame.K_SPACE:
                 if game_state == "START" :
-                    update_game_state("PLAY")
+                    restart_game()
                 elif game_state == "END" :
                     restart_game()
+            if event.key == pygame.K_h and game_state == "END" :
+                update_game_state("VIEW-HIGH-SCORES")
+            if game_state == "ENTER-INITIALS":
+                render_text(f"{initials.ljust(3, '_')}", screen.get_rect().centerx, 300)
+                if event.key == pygame.K_RETURN and len(initials) == 3:
+                    add_high_score(net_score, initials)
+                    update_game_state("END")
+                elif event.key == pygame.K_BACKSPACE:
+                    initials = initials[:-1]
+                elif event.unicode.isascii() and event.unicode.isalpha() and len(initials) < 3:
+                    initials += event.unicode.upper()
 
     # Clear the screen with a dark gray background before rendering game objects
     screen.fill((30, 30, 30))
@@ -254,6 +268,9 @@ while running:
     render_object(pygame.Color(255, 255, 255, 255), player1)
     render_object(pygame.Color(255, 255, 255, 255), player2)
     render_object(pygame.Color(255, 255, 255, 255), ball)
+
+    if game_state in overlay_states:
+        screen.blit(overlay, (0, 0))
 
 
     # Main game logic and handling - this is where functions are called and rendering is done
@@ -265,25 +282,28 @@ while running:
         match_time -= dt
         if match_time <= 0:
             # End the game
-            end_game()
-        move_ball(dt)
-        get_input(dt)
-        check_collisions()
+            finish_match()
+        else :
+            move_ball(dt)
+            get_input(dt)
+            check_collisions()
     elif game_state == "PAUSE" :
         # Paused state - gameplay is frozen, timer doesn't decrement, and resume text is displayed
         render_text("PAUSED", screen.get_rect().centerx, 100)
         render_text("Press ESC to resume", screen.get_rect().centerx, 400)
     elif game_state == "END" :
         # End of game state - display final score and options to restart or view high scores
-        net_score = score1 - score2
         render_text("GAME OVER", screen.get_rect().centerx, 100)
         render_text(f"Score: {net_score}", screen.get_rect().centerx, 150)
         render_text("Press SPACEBAR to play again", screen.get_rect().centerx, 400)
         render_text("Press H to view high scores", screen.get_rect().centerx, 450)
+        render_text("Press ESC to exit", screen.get_rect().centerx, 500)
     elif game_state == "VIEW-HIGH-SCORES" :
-        render_text("Press ESC to return to the main menu", screen.get_rect().centerx, 500)
         display_high_scores()
-    
+        render_text("Press ESC to return", screen.get_rect().centerx, 500)
+    # in the draw chain, drawing only:
+    elif game_state == "ENTER-INITIALS":
+        render_text("New high score! Enter initials", screen.get_rect().centerx, 200)
     if game_state != "START" and game_state != "VIEW-HIGH-SCORES" and game_state != "PAUSE" :
         # List game states which should *not* display the score and match timer
         render_text(f"{score1}", 100, 50)
