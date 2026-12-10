@@ -1,5 +1,5 @@
+9 TIM
+5 TIM
 1 FTA
 1 FKA
 1 FDA
-1 FDA
-1 FAE

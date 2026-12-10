@@ -2,6 +2,7 @@
 import pygame
 import math
 from pathlib import Path
+from highscores import MAX_ENTRIES, load_high_scores, save_high_scores, qualifies
 
 # Declare startup values
 pygame.init()
@@ -9,7 +10,7 @@ game_state = "START"
 score1 = 0
 score2 = 0
 net_score = 0
-match_length = 5
+match_length = 60
 match_time = match_length
 
 # Declare display elements
@@ -30,9 +31,8 @@ ball_max_speed = 700
 max_bounce_y = 300
 serve_timer = 0
 
-# High score file 
-HIGH_SCORE_FILE = Path(__file__).parent / "high_scores.txt"
-MAX_ENTRIES = 5
+
+
 initials = ""
 
 # Main game loop flag
@@ -160,40 +160,19 @@ def quit_game() :
     quit()
 
 def finish_match():
-    global net_score, initials
+    global net_score
     net_score = score1 - score2
     if net_score > 0 and qualifies(net_score, high_scores):
         update_game_state("ENTER-INITIALS")
     else:
         update_game_state("END")
 
-def load_high_scores():
-    table = []
-    try:
-        with open(HIGH_SCORE_FILE) as f:
-            for line in f:
-                try:
-                    score, initials = line.split()
-                    table.append((int(score), initials))
-                except ValueError:
-                    continue        # blank or malformed line: skip it
-    except FileNotFoundError:
-        pass                        # first run: empty table
-    table.sort(reverse=True)
-    return table
 
-def save_high_scores(table):
-    with open(HIGH_SCORE_FILE, "w") as f:
-        for score, initials in table:
-            f.write(f"{score} {initials}\n")
-
-def qualifies(score, table):
-    return len(table) < MAX_ENTRIES or score > table[-1][0]
 
 def add_high_score(score, initials):
     high_scores.append((score, initials))
     high_scores.sort(reverse=True)
-    del high_scores[MAX_ENTRIES:]       # keep the top 5
+    del high_scores[MAX_ENTRIES:]
     save_high_scores(high_scores)
 
 def display_high_scores():
@@ -252,7 +231,7 @@ while running:
             if event.key == pygame.K_h and game_state == "END" :
                 update_game_state("VIEW-HIGH-SCORES")
             if game_state == "ENTER-INITIALS":
-                render_text(f"{initials.ljust(3, '_')}", screen.get_rect().centerx, 300)
+
                 if event.key == pygame.K_RETURN and len(initials) == 3:
                     add_high_score(net_score, initials)
                     update_game_state("END")
@@ -275,13 +254,11 @@ while running:
 
     # Main game logic and handling - this is where functions are called and rendering is done
     if game_state == "START" :
-        # Display the start screen message
         render_text("Press SPACEBAR to start", screen.get_rect().centerx, 300)
     elif game_state == "PLAY" :
         # Active play state - this is where the player has input, the ball is moving, and the match timer is ticking down
         match_time -= dt
         if match_time <= 0:
-            # End the game
             finish_match()
         else :
             move_ball(dt)
@@ -301,9 +278,9 @@ while running:
     elif game_state == "VIEW-HIGH-SCORES" :
         display_high_scores()
         render_text("Press ESC to return", screen.get_rect().centerx, 500)
-    # in the draw chain, drawing only:
     elif game_state == "ENTER-INITIALS":
         render_text("New high score! Enter initials", screen.get_rect().centerx, 200)
+        render_text(f"{initials.ljust(3, '_')}", screen.get_rect().centerx, 300)
     if game_state != "START" and game_state != "VIEW-HIGH-SCORES" and game_state != "PAUSE" :
         # List game states which should *not* display the score and match timer
         render_text(f"{score1}", 100, 50)
