@@ -25,10 +25,11 @@ overlay_states = ("PAUSE", "ENTER-INITIALS", "END", "VIEW-HIGH-SCORES")
 player1 = pygame.FRect(50, 100, 10, 125)
 player2 = pygame.FRect(screen.get_width() - 60, 100, 10, 125)
 player_speed = 400
+ai_speed = 250
 ball = pygame.FRect(400, 300, 10, 10)
 ball_vel = pygame.Vector2(-300, 300)
-ball_max_speed = 700
-max_bounce_y = 300
+ball_max_speed = 900
+max_bounce_y = 350
 serve_timer = 0
 
 
@@ -51,22 +52,33 @@ def get_input(dt) :
 
     # Player 1 controls
     if keys[pygame.K_w] :
-        move_player(player1, -1, dt)
+        move_player(player1, -1, player_speed, dt)
     elif keys[pygame.K_s] :
-        move_player(player1, 1, dt)
+        move_player(player1, 1, player_speed, dt)
 
     # Player 2 controls
-    if keys[pygame.K_UP] :
-        move_player(player2, -1, dt)
-    elif keys[pygame.K_DOWN] :
-        move_player(player2, 1, dt)
+    #if keys[pygame.K_UP] :
+    #    move_player(player2, -1, dt)
+    #elif keys[pygame.K_DOWN] :
+    #    move_player(player2, 1, dt)
 
-def move_player(player, direction, dt) :
+    # AI controls for player 2
+    move_player(player2, move_ai(player2, ball, 30), ai_speed, dt)
+
+def move_player(player, direction, speed, dt) :
     # Move the player paddle up or down based on input direction and delta time
-    player.y += direction * player_speed * dt
+    player.y += direction * speed * dt
 
     # Keep player bounded to the screen
     player.clamp_ip(screen.get_rect())
+
+def move_ai(paddle, ball, dead_zone) :
+    # Simple AI to move the paddle towards the ball, with a dead zone to prevent jitter
+    if ball.centery < paddle.centery - dead_zone:
+        return -1
+    elif ball.centery > paddle.centery + dead_zone:
+        return 1
+    return 0
 
 def move_ball(dt) :
     # Move the ball based on its velocity and delta time
@@ -166,8 +178,6 @@ def finish_match():
         update_game_state("ENTER-INITIALS")
     else:
         update_game_state("END")
-
-
 
 def add_high_score(score, initials):
     high_scores.append((score, initials))
